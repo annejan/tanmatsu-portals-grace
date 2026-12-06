@@ -79,10 +79,16 @@ the new keys are kept in NVS.
 | Esc | the menu (not rebindable) |
 | F1 | back to the launcher (it asks first: F1 again to leave, Esc to stay) |
 
+A USB mouse in the USB-A port looks round, the left button fires the blue
+portal, the right one the orange, and the middle one picks up or puts down.
+It needs a Graceloader that reads mice (`gl_input_read_mouse`); on an older one
+Portals plays as before, without it. On the badge we tried, the USB-A port
+only works with nothing in the USB-C port, so unplug that first.
+
 The menu has:
 
 - **Chamber select**.
-- **Settings**: gyroscope, quarter resolution, portal depth (1 to 3), music,
+- **Settings**: gyroscope, mouse speed (1 to 10), quarter resolution, portal depth (1 to 3), music,
   sound effects, GLaDOS voice, portal LEDs, volume, screen brightness,
   keyboard light. GLaDOS reads each chamber's story line out, in SAM's
   voice; turrets speak too, higher.
@@ -257,7 +263,7 @@ the camera basis and the clip planes all go through that one map
 | `main/sound.*` | sound effects and music |
 | `main/demo.*` | scripted runs that solve each chamber, for tests on the PC and the badge |
 | `main/render.*` | the portal passes |
-| `main/input.*` | bindings (se_bindings), keyboard, gyroscope |
+| `main/input.*` | bindings (se_bindings), keyboard, gyroscope, USB mouse |
 | `main/menu.*` | the title screen, the pause menu and their screens (se_ui) |
 | `main/settings.*` | settings kept in NVS |
 | `main/main.c` | the run loop: what is on (title, play, editor, a recording, a device test) |

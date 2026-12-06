@@ -516,12 +516,15 @@ removesdk:
 refreshsdk: removesdk sdk
 
 # Verification
+#
+# Weak imports (nm's "w") are left out: graceloader resolves one it lacks to
+# NULL, and the app checks it first (gl_input_read_mouse, input.c).
 
 .PHONY: verify
 verify: build
 	@echo "=== Verifying symbols ==="
 	@MISSING=$$(comm -23 \
-	  <(nm -D --undefined-only $(BUILD)/app.so | awk '{print $$2}' | sort -u) \
+	  <(nm -D --undefined-only $(BUILD)/app.so | awk '$$1 == "U" {print $$2}' | sort -u) \
 	  <(nm -D --defined-only fakelib/liball.so | awk '{print $$3}' | sort -u)); \
 	if [ -n "$$MISSING" ]; then \
 	  echo "ERROR: app.so requires symbols not in fakelib:"; \

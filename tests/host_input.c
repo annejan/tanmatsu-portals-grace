@@ -45,6 +45,19 @@ void se_bindings_set(int id, uint16_t sc) {
     if (id >= 0 && id < ACT_COUNT && sc != 0) s_bind[id] = sc;
 }
 
+// The mouse: totals, as graceloader keeps them (gl_input.h).
+static gl_input_mouse_t s_m;
+static int              s_speed = 5;
+
+esp_err_t gl_input_read_mouse(gl_input_mouse_t* out) {
+    *out = s_m;
+    return ESP_OK;
+}
+
+int settings_mouse_speed(void) {
+    return s_speed;
+}
+
 esp_err_t bsp_orientation_enable_gyroscope(void) {
     return ESP_FAIL;
 }
@@ -148,6 +161,53 @@ static void test_resync_clears(void) {
     s_down[BSP_INPUT_SCANCODE_Q] = false;
 }
 
+// The mouse turns the view by what it moved since the last frame, and a
+// click between two frames is a shot, once.
+static void test_mouse(void) {
+    s_m = (gl_input_mouse_t){.connected = true, .x = 1000, .y = -50};
+    input_resync();
+    input_frame_t f = poll();
+    CHECK(f.dyaw == 0.0f && f.dpitch == 0.0f, "the mouse turned the view without moving");
+
+    s_m.x += 100;
+    s_m.y -= 20;
+    f = poll();
+    float const k = MOUSE_TURN * (float)s_speed;
+    CHECK(fabsf(f.dyaw - 100 * k) < 1e-6f, "mouse right turned %f, not %f", f.dyaw, 100 * k);
+    CHECK(fabsf(f.dpitch + 20 * k) < 1e-6f, "mouse forward pitched %f, not %f", f.dpitch, -20 * k);
+
+    // Totals wrap: a step across INT32_MAX is still a small step.
+    s_m.x = INT32_MAX - 2;
+    poll();
+    s_m.x = (int32_t)((uint32_t)INT32_MAX + 3u);
+    f     = poll();
+    CHECK(fabsf(f.dyaw - 5 * k) < 1e-6f, "a step across the wrap turned %f", f.dyaw);
+
+    s_m.presses[0]++;  // left: down and up again between two frames
+    f = poll();
+    CHECK(f.fire[0] && !f.fire[1] && !f.use, "a left click did not fire blue only");
+    CHECK(!poll().fire[0], "one left click fired twice");
+    s_m.presses[1]++;
+    s_m.presses[2]++;
+    f = poll();
+    CHECK(f.fire[1] && f.use && !f.fire[0], "right and middle did not fire orange and use");
+
+    // What the mouse did in a menu is not played after it.
+    s_m.presses[0]++;
+    s_m.x += 500;
+    input_resync();
+    f = poll();
+    CHECK(!f.fire[0] && f.dyaw == 0.0f, "a click or move from the menu came through");
+
+    s_m.connected = false;
+    s_m.x += 50;
+    s_m.presses[0]++;
+    f = poll();
+    CHECK(!f.fire[0] && f.dyaw == 0.0f, "an unplugged mouse turned or fired");
+    s_m = (gl_input_mouse_t){0};
+    input_resync();
+}
+
 int main(void) {
     input_init();
     test_tap_between_frames();
@@ -155,6 +215,7 @@ int main(void) {
     test_bindings();
     test_navigation_keys();
     test_resync_clears();
+    test_mouse();
     if (s_fail) {
         printf("input tests: %d failed\n", s_fail);
         return 1;

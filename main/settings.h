@@ -10,6 +10,8 @@ void settings_load(void);
 
 bool        settings_gyro(void);
 void        settings_set_gyro(bool on);
+int         settings_mouse_speed(void);  // a USB mouse's look speed, 1 .. 10 (input.c)
+void        settings_set_mouse_speed(int speed);
 bool        settings_half_res(void);
 void        settings_set_half_res(bool on);
 bool        settings_music(void);  // music in play

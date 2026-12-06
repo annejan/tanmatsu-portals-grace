@@ -10,6 +10,7 @@
 static bool s_gyro  = false;
 static bool s_half  = true;
 static int  s_depth = 2;
+static int  s_mouse = 5;
 static bool s_music = true;
 static bool s_fx    = true;
 static bool s_leds  = true;
@@ -43,6 +44,8 @@ void settings_load(void) {
         s_gyro   = get(h, "gyro", s_gyro) != 0;
         s_half   = get(h, "half", s_half) != 0;
         s_depth  = get(h, "depth", (uint8_t)s_depth);
+        s_mouse  = get(h, "mouse", (uint8_t)s_mouse);
+        if (s_mouse < 1 || s_mouse > 10) s_mouse = 5;
         s_music  = get(h, "music", s_music) != 0;
         s_fx     = get(h, "sfx", s_fx) != 0;
         s_leds   = get(h, "leds", s_leds) != 0;
@@ -67,6 +70,15 @@ bool settings_gyro(void) {
 void settings_set_gyro(bool on) {
     s_gyro = on;
     put("gyro", on);
+}
+
+int settings_mouse_speed(void) {
+    return s_mouse;
+}
+
+void settings_set_mouse_speed(int speed) {
+    s_mouse = speed < 1 ? 1 : speed > 10 ? 10 : speed;
+    put("mouse", (uint8_t)s_mouse);
 }
 
 bool settings_music(void) {

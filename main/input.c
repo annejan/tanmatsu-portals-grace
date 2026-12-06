@@ -9,6 +9,11 @@
 #include "synthengine3d.h"
 
 #define LOOK_SPEED 2.0f  // radians a second on the look keys
+#define MOUSE_TURN 0.0006f  // radians a mouse count, times the "Mouse speed" setting (1 .. 10)
+
+// A USB mouse, through graceloader's gl_input_read_mouse. Declared weak: a
+// graceloader without it leaves it NULL, and Portals plays on without a mouse.
+extern esp_err_t gl_input_read_mouse(gl_input_mouse_t* out) __attribute__((weak));
 
 static se_binding_def_t const s_defs[ACT_COUNT] = {
     {ACT_FORWARD, "Forward", "k_fwd", BSP_INPUT_SCANCODE_W},
@@ -144,6 +149,32 @@ static bool s_last[ACT_COUNT];
 static bool s_latch[ACT_COUNT];  // pressed since the last poll, seen in an event
 static bool s_jump_off;          // jump held at a resync: not a jump until let go
 
+// The mouse as read last: its totals (gl_input.h), so each poll takes what
+// moved and what was clicked since the one before.
+static gl_input_mouse_t s_mouse;
+static bool             s_mouse_ok;
+
+static bool mouse_read(gl_input_mouse_t* m) {
+    return gl_input_read_mouse != NULL && gl_input_read_mouse(m) == ESP_OK;
+}
+
+// Left: the blue portal. Right: the orange one. Middle: pick up / put down.
+// Up and down as on the look keys: moving the mouse forward looks up.
+static void mouse(input_frame_t* out) {
+    gl_input_mouse_t m;
+    if (!mouse_read(&m)) return;
+    if (s_mouse_ok && m.connected) {
+        float const k  = MOUSE_TURN * (float)settings_mouse_speed();
+        out->dyaw     += (float)(int32_t)((uint32_t)m.x - (uint32_t)s_mouse.x) * k;
+        out->dpitch   += (float)(int32_t)((uint32_t)m.y - (uint32_t)s_mouse.y) * k;
+        out->fire[0]  |= m.presses[0] != s_mouse.presses[0];
+        out->fire[1]  |= m.presses[1] != s_mouse.presses[1];
+        out->use      |= m.presses[2] != s_mouse.presses[2];
+    }
+    s_mouse    = m;
+    s_mouse_ok = true;
+}
+
 // A press is an edge in the held state between two polls -- or a key
 // event in between. At 15 fps a frame is 66 ms, and a quick tap went down
 // and up again between two polls without either seeing it.
@@ -194,6 +225,8 @@ void input_resync(void) {
     // Jump is held, not pressed: Space that chose a menu row, still down
     // as the chamber loads, jumped.
     s_jump_off = held(ACT_JUMP);
+    // What the mouse did in the menu is not a turn or a shot in the game.
+    s_mouse_ok = mouse_read(&s_mouse);
 }
 
 void input_poll(input_frame_t* out, float dt, bool gyro_on) {
@@ -213,6 +246,7 @@ void input_poll(input_frame_t* out, float dt, bool gyro_on) {
     out->dyaw   = axis(ACT_LOOK_LEFT, ACT_LOOK_RIGHT) * LOOK_SPEED * dt;
     out->dpitch = axis(ACT_LOOK_UP, ACT_LOOK_DOWN) * LOOK_SPEED * dt;  // positive pitch looks down
     if (gyro_on) gyro(dt, &out->dyaw, &out->dpitch);
+    mouse(out);
 }
 
 // --- Key names (after SynthMiner's input_key_name) ------------------------

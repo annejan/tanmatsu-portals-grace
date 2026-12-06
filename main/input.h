@@ -1,6 +1,6 @@
 #pragma once
 // The keyboard, polled once a frame through the engine's remappable
-// bindings (se_bindings), and the gyroscope.
+// bindings (se_bindings), the gyroscope, and a USB mouse.
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -26,7 +26,7 @@ typedef enum {
 
 typedef struct {
     float fwd, strafe;   // -1 .. 1
-    float dyaw, dpitch;  // radians to turn this frame: keys plus gyro
+    float dyaw, dpitch;  // radians to turn this frame: keys, gyro and mouse
     bool  jump;          // held
     // Pressed this frame:
     bool  fire[2];

@@ -343,6 +343,7 @@ static char          s_story_title[48];
 enum {
     SET_TEXT,
     SET_GYRO,
+    SET_MOUSE,
     SET_HALF,
     SET_DEPTH,
     SET_MUSIC,
@@ -366,6 +367,7 @@ static se_menu_row_t s_ctl_rows[CONTROLS_ROWS];
 static se_menu_row_t s_ch_rows[CHAMBERS_MAX + 1];
 static se_menu_row_t s_rec_rows[RECORDINGS_MAX + 1];
 static char          s_depth_text[8];
+static char          s_mouse_text[8];
 
 static void draw_key(pax_buf_t* fb, float x, float y, float h, pax_col_t col, void* ctx) {
     char buf[24];
@@ -429,10 +431,13 @@ static int build_rows(screen_t s, se_menu_def_t* def) {
             return s_round ? ROUND_ROWS : PAUSE_ROWS;
         case SCR_SETTINGS:
             snprintf(s_depth_text, sizeof(s_depth_text), "%d", settings_portal_depth());
+            snprintf(s_mouse_text, sizeof(s_mouse_text), "%d", settings_mouse_speed());
             s_set_rows[SET_TEXT] =
                 (se_menu_row_t){.label = "Large text", .kind = SE_MENU_VAL_CHECK, .checked = settings_large_text()};
             s_set_rows[SET_GYRO] =
                 (se_menu_row_t){.label = "Gyroscope look", .kind = SE_MENU_VAL_CHECK, .checked = settings_gyro()};
+            s_set_rows[SET_MOUSE] =
+                (se_menu_row_t){.label = "Mouse speed", .kind = SE_MENU_VAL_TEXT, .value = s_mouse_text};
             s_set_rows[SET_HALF] = (se_menu_row_t){
                 .label = "Quarter resolution", .kind = SE_MENU_VAL_CHECK, .checked = settings_half_res()};
             s_set_rows[SET_DEPTH] =
@@ -712,6 +717,10 @@ menu_cmd_t menu_update(void) {
                 settings_set_portal_depth(settings_portal_depth() % 3 + 1);
             } else if (cur == SET_DEPTH && (act & A_LEFT)) {
                 settings_set_portal_depth((settings_portal_depth() + 1) % 3 + 1);
+            } else if (cur == SET_MOUSE && (r == SE_MENU_RESULT_ACTIVATED || (act & A_RIGHT))) {
+                settings_set_mouse_speed(settings_mouse_speed() % 10 + 1);
+            } else if (cur == SET_MOUSE && (act & A_LEFT)) {
+                settings_set_mouse_speed((settings_mouse_speed() + 8) % 10 + 1);
             } else if (d != 0 && cur == SET_VOLUME) {
                 se_hw_set_volume(step_pct(se_hw_get_volume(), d));
             } else if (d != 0 && cur == SET_SCREEN) {
