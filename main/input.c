@@ -15,6 +15,13 @@
 // graceloader without it leaves it NULL, and Portals plays on without a mouse.
 extern esp_err_t gl_input_read_mouse(gl_input_mouse_t* out) __attribute__((weak));
 
+// A USB gamepad, the same way: gl_input_read_gamepad, weak.
+extern esp_err_t gl_input_read_gamepad(gl_input_gamepad_t* out) __attribute__((weak));
+
+#define PAD_DEAD 0.2f  // of a stick's travel: no move, no turn
+#define PAD_TURN 0.5f  // radians a second at full tilt, times "Gamepad look speed" (1 .. 10)
+#define PAD_PULL 128   // an analog trigger pulled this far is a press
+
 static se_binding_def_t const s_defs[ACT_COUNT] = {
     {ACT_FORWARD, "Forward", "k_fwd", BSP_INPUT_SCANCODE_W},
     {ACT_BACK, "Back", "k_back", BSP_INPUT_SCANCODE_S},
@@ -143,6 +150,91 @@ static void gyro(float dt, float* dyaw, float* dpitch) {
     *dpitch       += clampf(GYRO_PITCH_SIGN * gyro_axis(gy, &s_bias_y) * k, -GYRO_MAX_STEP, GYRO_MAX_STEP);
 }
 
+// --- Gamepad ------------------------------------------------------------
+//
+// In play: the left stick walks, the right stick looks, L1 or L2 fires the
+// blue portal and R1 or R2 the orange one, A jumps, X picks up or puts down,
+// Select restarts. Start is Esc. In a menu the d-pad, A and B are the
+// cursor keys, Enter and Esc (input_pad_events).
+
+static bool pad_read(gl_input_gamepad_t* p) {
+    return gl_input_read_gamepad != NULL && gl_input_read_gamepad(p) == ESP_OK;
+}
+
+// A stick's axis as -1 .. 1, nothing inside the dead zone and the rest of
+// its travel spread over the whole range.
+static float pad_axis(int8_t v) {
+    float const a = (float)v / 127.0f;
+    float const m = fabsf(a);
+    if (m < PAD_DEAD) return 0.0f;
+    float const k = (fminf(m, 1.0f) - PAD_DEAD) / (1.0f - PAD_DEAD);
+    return a < 0.0f ? -k : k;
+}
+
+static bool pad_pressed(gl_input_gamepad_t const* now, gl_input_gamepad_t const* was, uint32_t bit) {
+    for (int b = 0; b < GL_INPUT_PAD_BUTTONS; b++)
+        if ((bit & (1u << b)) && now->presses[b] != was->presses[b]) return true;
+    return false;
+}
+
+static bool s_jump_off;  // (Polling, below)
+static gl_input_gamepad_t s_pad;  // as read last by input_poll
+static bool               s_pad_ok;
+static bool               s_pad_lt, s_pad_rt;  // analog triggers past PAD_PULL
+
+static void pad(input_frame_t* out, float dt) {
+    gl_input_gamepad_t p;
+    if (!pad_read(&p)) return;
+    if (s_pad_ok && p.connected) {
+        out->fwd    = fmaxf(-1.0f, fminf(1.0f, out->fwd - pad_axis(p.ly)));
+        out->strafe = fmaxf(-1.0f, fminf(1.0f, out->strafe + pad_axis(p.lx)));
+        // Squared: fine aim near the middle, a quick turn at full tilt.
+        float const rx = pad_axis(p.rx), ry = pad_axis(p.ry);
+        float const k  = PAD_TURN * (float)settings_stick_speed() * dt;
+        out->dyaw     += rx * fabsf(rx) * k;
+        out->dpitch   += ry * fabsf(ry) * k;
+        bool const lt  = p.lt >= PAD_PULL, rt = p.rt >= PAD_PULL;
+        out->fire[0]  |= pad_pressed(&p, &s_pad, GL_INPUT_PAD_L1 | GL_INPUT_PAD_L2) || (lt && !s_pad_lt);
+        out->fire[1]  |= pad_pressed(&p, &s_pad, GL_INPUT_PAD_R1 | GL_INPUT_PAD_R2) || (rt && !s_pad_rt);
+        out->use      |= pad_pressed(&p, &s_pad, GL_INPUT_PAD_X);
+        out->restart  |= pad_pressed(&p, &s_pad, GL_INPUT_PAD_SELECT);
+        out->jump     |= (p.buttons & GL_INPUT_PAD_A) != 0 && !s_jump_off;
+        s_pad_lt = lt, s_pad_rt = rt;
+    }
+    s_pad    = p;
+    s_pad_ok = true;
+}
+
+static gl_input_gamepad_t s_pad_ev;  // as read last by input_pad_events
+static bool               s_pad_ev_ok;
+
+static void inject_nav(bsp_input_navigation_key_t key) {
+    bsp_input_event_t ev = {.type = INPUT_EVENT_TYPE_NAVIGATION};
+    ev.args_navigation.key   = key;
+    ev.args_navigation.state = true;
+    bsp_input_inject_event(&ev);
+    ev.args_navigation.state = false;
+    bsp_input_inject_event(&ev);
+}
+
+void input_pad_events(bool menus) {
+    gl_input_gamepad_t p;
+    if (!pad_read(&p)) return;
+    if (s_pad_ev_ok && p.connected) {
+        if (pad_pressed(&p, &s_pad_ev, GL_INPUT_PAD_START)) inject_nav(BSP_INPUT_NAVIGATION_KEY_ESC);
+        if (menus) {
+            if (pad_pressed(&p, &s_pad_ev, GL_INPUT_PAD_UP)) inject_nav(BSP_INPUT_NAVIGATION_KEY_UP);
+            if (pad_pressed(&p, &s_pad_ev, GL_INPUT_PAD_DOWN)) inject_nav(BSP_INPUT_NAVIGATION_KEY_DOWN);
+            if (pad_pressed(&p, &s_pad_ev, GL_INPUT_PAD_LEFT)) inject_nav(BSP_INPUT_NAVIGATION_KEY_LEFT);
+            if (pad_pressed(&p, &s_pad_ev, GL_INPUT_PAD_RIGHT)) inject_nav(BSP_INPUT_NAVIGATION_KEY_RIGHT);
+            if (pad_pressed(&p, &s_pad_ev, GL_INPUT_PAD_A)) inject_nav(BSP_INPUT_NAVIGATION_KEY_RETURN);
+            if (pad_pressed(&p, &s_pad_ev, GL_INPUT_PAD_B)) inject_nav(BSP_INPUT_NAVIGATION_KEY_ESC);
+        }
+    }
+    s_pad_ev    = p;
+    s_pad_ev_ok = true;
+}
+
 // --- Polling ---------------------------------------------------------
 
 static bool s_last[ACT_COUNT];
@@ -225,8 +317,13 @@ void input_resync(void) {
     // Jump is held, not pressed: Space that chose a menu row, still down
     // as the chamber loads, jumped.
     s_jump_off = held(ACT_JUMP);
-    // What the mouse did in the menu is not a turn or a shot in the game.
+    // What the mouse did in the menu is not a turn or a shot in the game,
+    // nor what the gamepad did; A held from the menu is not a jump either.
     s_mouse_ok = mouse_read(&s_mouse);
+    s_pad_ok   = pad_read(&s_pad);
+    s_pad_lt   = s_pad_ok && s_pad.lt >= PAD_PULL;
+    s_pad_rt   = s_pad_ok && s_pad.rt >= PAD_PULL;
+    if (s_pad_ok && (s_pad.buttons & GL_INPUT_PAD_A)) s_jump_off = true;
 }
 
 void input_poll(input_frame_t* out, float dt, bool gyro_on) {
@@ -240,13 +337,14 @@ void input_poll(input_frame_t* out, float dt, bool gyro_on) {
 
     out->fwd    = axis(ACT_BACK, ACT_FORWARD);
     out->strafe = axis(ACT_LEFT, ACT_RIGHT);
-    if (s_jump_off && !held(ACT_JUMP)) s_jump_off = false;
+    if (s_jump_off && !held(ACT_JUMP) && !(s_pad_ok && (s_pad.buttons & GL_INPUT_PAD_A))) s_jump_off = false;
     out->jump = held(ACT_JUMP) && !s_jump_off;
 
     out->dyaw   = axis(ACT_LOOK_LEFT, ACT_LOOK_RIGHT) * LOOK_SPEED * dt;
     out->dpitch = axis(ACT_LOOK_UP, ACT_LOOK_DOWN) * LOOK_SPEED * dt;  // positive pitch looks down
     if (gyro_on) gyro(dt, &out->dyaw, &out->dpitch);
     mouse(out);
+    pad(out, dt);
 }
 
 // --- Key names (after SynthMiner's input_key_name) ------------------------

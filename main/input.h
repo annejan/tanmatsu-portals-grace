@@ -1,6 +1,6 @@
 #pragma once
 // The keyboard, polled once a frame through the engine's remappable
-// bindings (se_bindings), the gyroscope, and a USB mouse.
+// bindings (se_bindings), the gyroscope, a USB mouse and a USB gamepad.
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -26,7 +26,7 @@ typedef enum {
 
 typedef struct {
     float fwd, strafe;   // -1 .. 1
-    float dyaw, dpitch;  // radians to turn this frame: keys, gyro and mouse
+    float dyaw, dpitch;  // radians to turn this frame: keys, gyro, mouse and gamepad
     bool  jump;          // held
     // Pressed this frame:
     bool  fire[2];
@@ -42,6 +42,9 @@ void input_event(bsp_input_event_t const* ev);
 // Forget what was held, so a key still down when a menu closes does not
 // count as pressed again.
 void input_resync(void);
+// Once a frame: a gamepad's Start as Esc, and in a menu (`menus`) its
+// d-pad, A and B as the cursor keys, Enter and Esc, put in the input queue.
+void input_pad_events(bool menus);
 
 char const* input_action_label(action_t a);
 uint16_t    input_key(action_t a);

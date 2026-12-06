@@ -58,6 +58,26 @@ int settings_mouse_speed(void) {
     return s_speed;
 }
 
+// The gamepad, and the events input_pad_events puts in the queue.
+static gl_input_gamepad_t s_p;
+static int                s_stick = 5;
+static bsp_input_event_t  s_ev[16];
+static int                s_n_ev;
+
+esp_err_t gl_input_read_gamepad(gl_input_gamepad_t* out) {
+    *out = s_p;
+    return ESP_OK;
+}
+
+int settings_stick_speed(void) {
+    return s_stick;
+}
+
+esp_err_t bsp_input_inject_event(bsp_input_event_t* event) {
+    if (s_n_ev < 16) s_ev[s_n_ev++] = *event;
+    return ESP_OK;
+}
+
 esp_err_t bsp_orientation_enable_gyroscope(void) {
     return ESP_FAIL;
 }
@@ -208,6 +228,88 @@ static void test_mouse(void) {
     input_resync();
 }
 
+static void press(int bit) {
+    for (int b = 0; b < GL_INPUT_PAD_BUTTONS; b++)
+        if (bit & (1 << b)) s_p.presses[b]++;
+}
+
+// Sticks walk and look, past a dead zone; buttons and triggers fire once a
+// press; A is a held jump, but not one held over from the menu.
+static void test_gamepad(void) {
+    s_p = (gl_input_gamepad_t){.connected = true};
+    input_resync();
+    input_frame_t f = poll();
+    CHECK(f.fwd == 0.0f && f.strafe == 0.0f && f.dyaw == 0.0f, "a centred pad moved");
+
+    s_p.ly = -127, s_p.lx = 127;
+    f      = poll();
+    CHECK(f.fwd == 1.0f && f.strafe == 1.0f, "full tilt walked %f, %f", f.fwd, f.strafe);
+    s_p.ly = 20, s_p.lx = -20;  // inside the dead zone
+    f      = poll();
+    CHECK(f.fwd == 0.0f && f.strafe == 0.0f, "a stick at rest walked %f, %f", f.fwd, f.strafe);
+    s_p.lx = s_p.ly = 0;
+
+    s_p.rx = 127;
+    f      = poll();
+    float const want = PAD_TURN * (float)s_stick / 15.0f;
+    CHECK(fabsf(f.dyaw - want) < 1e-5f, "full right turned %f, not %f", f.dyaw, want);
+    s_p.rx = 0;
+
+    press(GL_INPUT_PAD_L1);
+    f = poll();
+    CHECK(f.fire[0] && !f.fire[1], "L1 did not fire blue");
+    CHECK(!poll().fire[0], "one L1 press fired twice");
+    s_p.rt = 255;
+    f      = poll();
+    CHECK(f.fire[1] && !poll().fire[1], "a pulled trigger fired orange %s", f.fire[1] ? "more than once" : "not at all");
+    s_p.rt = 0;
+    press(GL_INPUT_PAD_X);
+    CHECK(poll().use, "X did not pick up");
+    press(GL_INPUT_PAD_SELECT);
+    CHECK(poll().restart, "Select did not restart");
+
+    s_p.buttons = GL_INPUT_PAD_A;
+    CHECK(poll().jump, "A held did not jump");
+    input_resync();
+    CHECK(!poll().jump, "A held over a resync jumped");
+    s_p.buttons = 0;
+    poll();
+    s_p.buttons = GL_INPUT_PAD_A;
+    CHECK(poll().jump, "A pressed again did not jump");
+    s_p.buttons = 0;
+
+    s_p.connected = false;
+    s_p.rx        = 127;
+    press(GL_INPUT_PAD_R1);
+    f = poll();
+    CHECK(!f.fire[1] && f.dyaw == 0.0f, "an unplugged pad turned or fired");
+    s_p = (gl_input_gamepad_t){0};
+    input_resync();
+}
+
+// Start is Esc everywhere; the d-pad, A and B are keys only in a menu.
+static void test_pad_events(void) {
+    s_p = (gl_input_gamepad_t){.connected = true};
+    input_pad_events(false);
+    s_n_ev = 0;
+    press(GL_INPUT_PAD_START | GL_INPUT_PAD_UP | GL_INPUT_PAD_A);
+    input_pad_events(false);
+    CHECK(s_n_ev == 2 && s_ev[0].args_navigation.key == BSP_INPUT_NAVIGATION_KEY_ESC && s_ev[0].args_navigation.state &&
+              !s_ev[1].args_navigation.state,
+          "Start in play gave %d events, not Esc down and up", s_n_ev);
+    s_n_ev = 0;
+    press(GL_INPUT_PAD_UP | GL_INPUT_PAD_A | GL_INPUT_PAD_B);
+    input_pad_events(true);
+    CHECK(s_n_ev == 6 && s_ev[0].args_navigation.key == BSP_INPUT_NAVIGATION_KEY_UP &&
+              s_ev[2].args_navigation.key == BSP_INPUT_NAVIGATION_KEY_RETURN &&
+              s_ev[4].args_navigation.key == BSP_INPUT_NAVIGATION_KEY_ESC,
+          "the menu keys came out as %d events", s_n_ev);
+    s_n_ev = 0;
+    input_pad_events(true);
+    CHECK(s_n_ev == 0, "nothing pressed gave %d events", s_n_ev);
+    s_p = (gl_input_gamepad_t){0};
+}
+
 int main(void) {
     input_init();
     test_tap_between_frames();
@@ -216,6 +318,8 @@ int main(void) {
     test_navigation_keys();
     test_resync_clears();
     test_mouse();
+    test_gamepad();
+    test_pad_events();
     if (s_fail) {
         printf("input tests: %d failed\n", s_fail);
         return 1;

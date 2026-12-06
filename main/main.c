@@ -1486,6 +1486,11 @@ static void update_frame(float dt) {
     render_set_time(clock);
     showtime_frame();
     devtest_update();
+    // A gamepad's Start is Esc; off the playing field its d-pad, A and B
+    // work the menus, the splashes, the desk and the editor too.
+    bool const playing = (s_mode == MODE_PLAY || s_mode == MODE_TEST) && !menu_active() && !watch_on() &&
+                         !s_leave_ask && s_demo < 0;
+    input_pad_events(!playing);
     if (s_leave_ask) {
         // Back to the launcher, asked: nothing moves until it is answered.
     } else if (s_demo >= 0) {

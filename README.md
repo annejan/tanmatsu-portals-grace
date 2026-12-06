@@ -84,10 +84,18 @@ portal, the right one the orange, and the middle one picks up or puts down.
 It needs a Graceloader that reads mice (`gl_input_read_mouse`); on an older one
 Portals plays as before, without it.
 
+A USB gamepad works the same way, with a Graceloader that reads gamepads
+(`gl_input_read_gamepad`). The left stick walks and the right stick looks.
+L1, L2 or the left trigger fires the blue portal, and R1, R2 or the right
+trigger fires the orange one. A jumps, X picks up or puts down, Select restarts
+the chamber, and Start is Esc. In the menus, the d-pad, A and B are the cursor
+keys, Enter and Esc. HID does not name a pad's buttons, so on some pads a
+button may be in another place.
+
 The menu has:
 
 - **Chamber select**.
-- **Settings**: gyroscope, mouse speed (1 to 10), quarter resolution, portal depth (1 to 3), music,
+- **Settings**: gyroscope, mouse speed and gamepad look speed (1 to 10), quarter resolution, portal depth (1 to 3), music,
   sound effects, GLaDOS voice, portal LEDs, volume, screen brightness,
   keyboard light. GLaDOS reads each chamber's story line out, in SAM's
   voice; turrets speak too, higher.
@@ -262,7 +270,7 @@ the camera basis and the clip planes all go through that one map
 | `main/sound.*` | sound effects and music |
 | `main/demo.*` | scripted runs that solve each chamber, for tests on the PC and the badge |
 | `main/render.*` | the portal passes |
-| `main/input.*` | bindings (se_bindings), keyboard, gyroscope, USB mouse |
+| `main/input.*` | bindings (se_bindings), keyboard, gyroscope, USB mouse and gamepad |
 | `main/menu.*` | the title screen, the pause menu and their screens (se_ui) |
 | `main/settings.*` | settings kept in NVS |
 | `main/main.c` | the run loop: what is on (title, play, editor, a recording, a device test) |
