@@ -57,7 +57,7 @@ set(SAM_SOURCES
     third_party/sam/debug.c
 )
 list(APPEND APP_SOURCES ${SAM_SOURCES})
-set_source_files_properties(${SAM_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;-fcommon")
+set_source_files_properties(${SAM_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;-fcommon;-O2")
 
 # Automated device tests (main/testkit/, README "Device tests"): perf and
 # shots of the scripted demos in main/demo.c, driven over the debug console.
@@ -122,6 +122,19 @@ target_compile_options(app_obj PRIVATE
     -D__thread=
     -DESP_PLATFORM
 )
+
+# Speed where it is spent -- drawing, the HUD and menus, the music, GLaDOS --
+# at -O2 (the last -O wins). Everything a replay runs (the Makefile's
+# HOST_SRCS, and watch.c) stays at -Os: GCC fuses a*b+c into one rounded
+# fmadd where its optimiser happens to, so another -O would move the physics
+# a hair, and recordings, ghosts and the TAS would no longer play the same.
+set(APP_FAST_SOURCES
+    main/main.c main/editor.c main/hud.c main/input.c main/leds.c main/menu.c main/loadsplash.c
+    main/deskview.c main/outro.c main/splash.c main/render.c main/settings.c main/sound.c main/text.c
+)
+set_source_files_properties(${APP_FAST_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2")
+# Not speech.c: at -O2 picolibc's isspace and toupper read its _ctype_b table,
+# which Graceloader does not export (`make verify`). SAM itself is -O2 above.
 
 # ESP-IDF normally force-includes FreeRTOS headers for all components
 target_compile_options(app_obj PRIVATE
