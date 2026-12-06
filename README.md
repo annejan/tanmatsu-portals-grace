@@ -82,8 +82,7 @@ the new keys are kept in NVS.
 A USB mouse in the USB-A port looks round, the left button fires the blue
 portal, the right one the orange, and the middle one picks up or puts down.
 It needs a Graceloader that reads mice (`gl_input_read_mouse`); on an older one
-Portals plays as before, without it. On the badge we tried, the USB-A port
-only works with nothing in the USB-C port, so unplug that first.
+Portals plays as before, without it.
 
 The menu has:
 
