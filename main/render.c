@@ -62,6 +62,13 @@ static int     s_nquads;
 // already there.
 static mquad_t s_clear[LV_MAX_CLEAR];  // level_clear_faces() counts these the same way
 static int     s_nclear;
+
+// Triangles on both cores: the same picture, sooner. Off only to measure
+// (main/testkit/bench.h).
+static bool s_dual = true;
+void        render_set_dual_core(bool on) {
+    s_dual = on;
+}
 static int     s_depth = 2;
 static int     s_stat_passes, s_stat_tris;
 static vec3_t  s_light;
@@ -89,7 +96,7 @@ void render_init(char const* texture_dir) {
     s_cube.tex = se_texture_load(path, SE_TEXTURE_INTERNAL);
     snprintf(path, sizeof(path), "%s/%s", texture_dir, s_companion.file);
     s_companion.tex = se_texture_load(path, SE_TEXTURE_INTERNAL);
-    scene_set_options(&(se_scene_options_t){.frustum_cull = true, .depth_order = false});
+    scene_set_options(&(se_scene_options_t){.frustum_cull = true, .depth_order = false, .dual_core = s_dual});
 }
 
 static void add_clear(vec3_t o, vec3_t du, vec3_t dv, vec3_t n, uint8_t m) {
@@ -1875,7 +1882,7 @@ void render_frame(pax_buf_t* target, game_t const* g) {
 
     // Glass and fizzlers blend, and only come out right drawn after
     // everything solid and far to near: the engine's depth-order pass.
-    scene_set_options(&(se_scene_options_t){.frustum_cull = true, .depth_order = s_nclear > 0});
+    scene_set_options(&(se_scene_options_t){.frustum_cull = true, .depth_order = s_nclear > 0, .dual_core = s_dual});
 
     int fill = 0, cut = 0;
     if (portals[0].open && portals[1].open) {

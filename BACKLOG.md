@@ -40,6 +40,14 @@ stations, and it dings and hums.
 
 ## Frame time on the badge
 
+**Since 2026-12-19 both cores draw** (SynthEngine's `dual_core`): the bench
+(`make build BENCH=1`, main/testkit/bench.h) measured 26-40 ms a frame on
+one core against 18-26 on two at half resolution, and 101-149 against 62-103
+at full, over nine chambers, the same pixels. What is left at half
+resolution is about 10 ms of rasterising on each core and 9 ms beside it
+(building the pass, clearing depth, the PPA's upscale), not yet split up.
+The numbers below are from before that.
+
 Measured 2026-10-10 with Settings -> Frame times on the TAS (the times file
 now breaks each chamber's frames into update and render, and the slowest
 frame's passes and triangles). Left as they are, on purpose:

@@ -50,6 +50,9 @@
 #include "synthengine3d.h"
 #include "testkit/devtest.h"
 #include "testkit/showtime.h"
+#ifdef PORTALS_BENCH
+#include "testkit/bench.h"
+#endif
 #include "watch.h"
 
 #if __has_include("app_version.h")
@@ -528,6 +531,22 @@ static devtest_config_t const TEST = {
     .content  = &TEST_CONTENT,
 };
 
+#ifdef PORTALS_BENCH
+static pax_buf_t* s_bench_target;
+static bool       bench_select(char const* name) {
+    s_mode = MODE_PLAY;  // past the splashes
+    return test_select(name);
+}
+static uint32_t bench_hash(void) {
+    render_frame(s_bench_target, &s_game);
+    uint8_t const* p = pax_buf_get_pixels(s_bench_target);
+    uint32_t       h = 0x811C9DC5u;
+    for (size_t i = 0, n = pax_buf_get_size(s_bench_target); i < n; i++) h = (h ^ p[i]) * 0x01000193u;
+    return h;
+}
+static bench_hooks_t const BENCH = {bench_select, render_set_dual_core, bench_hash};
+#endif
+
 // The demo's state at this show time, in place of the player's.
 static void demo_frame(void) {
     static demo_state_t st;
@@ -612,6 +631,9 @@ static void on_init(void* user) {
         s_mode = MODE_LOADER;
     }
     devtest_start(&TEST);
+#ifdef PORTALS_BENCH
+    bench_start(&BENCH);
+#endif
     write_memory();
 }
 
@@ -1486,6 +1508,9 @@ static void update_frame(float dt) {
     render_set_time(clock);
     showtime_frame();
     devtest_update();
+#ifdef PORTALS_BENCH
+    bench_update();
+#endif
     // A gamepad's Start is Esc; off the playing field its d-pad, A and B
     // work the menus, the splashes, the desk and the editor too.
     bool const playing = (s_mode == MODE_PLAY || s_mode == MODE_TEST) && !menu_active() && !watch_on() &&
@@ -1556,7 +1581,11 @@ static void draw_screen(pax_buf_t* fb) {
         outro_draw(fb);
         return;
     }
-    bool const       half   = settings_half_res() && s_half_ok;
+#ifdef PORTALS_BENCH
+    bool const half = (bench_on() ? bench_half() : settings_half_res()) && s_half_ok;
+#else
+    bool const half = settings_half_res() && s_half_ok;
+#endif
     bool const       title  = menu_on_title();
     pax_buf_t* const target = half ? &s_layer.buf : fb;
     scene_set_render_scale(half ? 2 : 1);
@@ -1608,6 +1637,10 @@ static void draw_screen(pax_buf_t* fb) {
         }
     }
     s_render_us = esp_timer_get_time() - t0;
+#ifdef PORTALS_BENCH
+    s_bench_target = target;
+    bench_frame(s_render_us);
+#endif
     if (s_mode == MODE_SPLASH) {
         splash_draw(fb);  // the title, over the corridor
     } else if (title) {

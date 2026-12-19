@@ -68,7 +68,12 @@ list(APPEND APP_SOURCES
     main/testkit/report.c
     main/testkit/screenshot.c
     main/testkit/showtime.c
+    main/testkit/bench.c
 )
+option(BENCH "The drawing bench (main/testkit/bench.h)" OFF)
+if(BENCH)
+    add_compile_definitions(PORTALS_BENCH)
+endif()
 add_compile_definitions(SCREENSHOT_DIR="/sd/portals/test")
 
 # Build identity for the debug console's READY records: the git commit

@@ -51,7 +51,7 @@ all: build
 build: check
 	@echo "=== Building app.so ==="
 	mkdir -p $(BUILD)
-	cd $(BUILD) && cmake .. && make
+	cd $(BUILD) && cmake -DBENCH=$(if $(BENCH),ON,OFF) .. && make
 	@echo "=== Build complete: $(BUILD)/app.so ==="
 
 # ---------------------------------------------------------------------

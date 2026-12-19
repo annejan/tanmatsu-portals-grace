@@ -81,11 +81,10 @@ the new keys are kept in NVS.
 
 A USB mouse in the USB-A port looks round, the left button fires the blue
 portal, the right one the orange, and the middle one picks up or puts down.
-It needs a Graceloader that reads mice (`gl_input_read_mouse`); on an older one
-Portals plays as before, without it.
+It needs Graceloader 2.9.0 or later; on an older one Portals plays as before,
+without it.
 
-A USB gamepad works the same way, with a Graceloader that reads gamepads
-(`gl_input_read_gamepad`). The left stick walks and the right stick looks.
+A USB gamepad works the same way, also from Graceloader 2.9.0 on. The left stick walks and the right stick looks.
 L1, L2 or the left trigger fires the blue portal, and R1, R2 or the right
 trigger fires the orange one. A jumps, X picks up or puts down, Select restarts
 the chamber, and Start is Esc. In the menus, the d-pad, A and B are the cursor
@@ -230,6 +229,13 @@ it crashes the badge: every tool asks `p4port.sh` before it opens a port. To
 name the console yourself, set `P4_CONSOLE`; it is checked the same way.
 `PORT` is ignored on purpose, since other projects set it to `/dev/ttyACM0`,
 which on a Tanmatsu is often the C6.
+
+`make build BENCH=1` (then `make install BENCH=1`) adds a bench that needs
+nobody at the badge. It starts from `/sd/portals/bench.txt`, such as
+`6 01-gap 16-relay` (seconds per scene, then the scenes), compares drawing on
+one core and on two at both resolutions, writes
+`/sd/portals/bench-result.txt`, and returns to the launcher
+(`main/testkit/bench.h`).
 
 **Known problem:** the console sends nothing yet, even while the game is
 running, so these tests cannot connect. Use `make check` and `make shots` on
