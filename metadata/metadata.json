@@ -5,7 +5,7 @@
   "categories": [
     "games"
   ],
-  "version": "0.14.2",
+  "version": "0.14.3",
   "icon": {
     "16x16": "icon16.png",
     "32x32": "icon32.png",
@@ -16,8 +16,7 @@
   "application": [
     {
       "targets": [
-        "tanmatsu",
-        "konsool"
+        "tanmatsu"
       ],
       "revision": 1,
       "type": "script",
